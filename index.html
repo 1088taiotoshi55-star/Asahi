@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>中学入試 社会科難関突破すごろく</title>
+    <style>
+        :root {
+            --primary-color: #d32f2f;
+            --bg-color: #f5f5f5;
+        }
+        body {
+            font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+        h1 { color: var(--primary-color); }
+
+        /* すごろくボードのスタイル */
+        #board {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            background: #fff;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            position: relative;
+            width: 90%;
+            max-width: 900px;
+            justify-content: space-between;
+        }
+        .square {
+            width: 60px;
+            height: 60px;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            background: #eee;
+            position: relative;
+        }
+        .square.active { border-color: var(--primary-color); background: #fff1f1; }
+        .square.goal { background: #ffd700; border-color: #ffa000; }
+        
+        /* コマのスタイル */
+        #player {
+            width: 40px;
+            height: 40px;
+            background: var(--primary-color);
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 0;
+            transform: translate(-50%, -50%);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 10;
+            border: 3px solid #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        /* クイズエリア */
+        #quiz-container {
+            background: #fff;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        .question { font-size: 1.2rem; font-weight: bold; margin-bottom: 20px; min-height: 3em; }
+        .options { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        button {
+            padding: 15px;
+            font-size: 1rem;
+            cursor: pointer;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: #f9f9f9;
+            transition: 0.2s;
+        }
+        button:hover { background: #e0e0e0; border-color: #bbb; }
+        button:active { transform: scale(0.98); }
+
+        /* 合格メッセージ */
+        #result-screen {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        #result-screen h2 {
+            font-size: 10rem;
+            color: var(--primary-color);
+            margin: 0;
+            animation: bounce 1s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .replay-btn {
+            margin-top: 30px;
+            padding: 20px 40px;
+            font-size: 1.5rem;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>中学入試 社会科難関クイズすごろく</h1>
+
+    <div id="board">
+        <div id="player"></div>
+        <div class="square">START</div>
+        <div class="square" id="sq1">1</div>
+        <div class="square" id="sq2">2</div>
+        <div class="square" id="sq3">3</div>
+        <div class="square" id="sq4">4</div>
+        <div class="square" id="sq5">5</div>
+        <div class="square" id="sq6">6</div>
+        <div class="square" id="sq7">7</div>
+        <div class="square" id="sq8">8</div>
+        <div class="square" id="sq9">9</div>
+        <div class="square goal" id="sq10">GOAL</div>
+    </div>
+
+    <div id="quiz-container">
+        <div id="progress">第 1 問</div>
+        <div class="question" id="question-text">読み込み中...</div>
+        <div class="options" id="options-container"></div>
+        <p id="feedback" style="margin-top:20px; font-weight:bold;"></p>
+    </div>
+
+    <div id="result-screen">
+        <h2>合格！</h2>
+        <p style="font-size: 1.5rem;">全問正解！難関校への切符を掴み取りました！</p>
+        <button class="replay-btn" onclick="location.reload()">もう一度挑戦する</button>
+    </div>
+
+    <script>
+        const questions = [
+            { q: "743年に出された、自分で新しく開墾した土地を永久に自分のものにしてよいという法律は？", a: ["墾田永年私財法", "三世一身の法", "公地公民の制", "班田収授法"], correct: 0 },
+            { q: "松平定信による「寛政の改革」で行われた、旗本・御家人の借金を帳消しにした令は？", a: ["人返しの法", "上げ米の制", "棄捐令", "公事方御定書"], correct: 2 },
+            { q: "日本国憲法において、衆議院のみに認められている権限（衆議院の優越）はどれ？", a: ["条約の承認", "憲法改正の発議", "予算の先議権", "内閣総理大臣の指名"], correct: 2 },
+            { q: "1873年の地租改正で、地租は当初「地価の何％」と定められましたか？", a: ["1％", "2％", "3％", "2.5％"], correct: 2 },
+            { q: "日本で最も雨が多いとされる、三重・奈良・和歌山にまたがる山地付近を何と呼ぶ？", a: ["瀬戸内", "大台ヶ原", "筑紫山地", "北上高地"], correct: 1 },
+            { q: "北条泰時が制定した、武士社会の慣習をまとめた最初の法律は？", a: ["十七条の憲法", "御成敗式目", "武家諸法度", "建武式目"], correct: 1 },
+            { q: "地方自治法に基づき、条例の制定・改廃を請求するために必要な署名数は有権者の何分の1以上？", a: ["3分の1", "6分の1", "10分の1", "50分の1"], correct: 3 },
+            { q: "明治時代、不平等条約の改正において「関税自主権の回復」を成し遂げた外務大臣は？", a: ["陸奥宗光", "小村寿太郎", "岩倉具視", "井上馨"], correct: 1 },
+            { q: "四大工業地帯のうち、2020年以降の統計で生産額が最も高いのは？", a: ["阪神工業地帯", "京浜工業地帯", "中京工業地帯", "北九州工業地帯"], correct: 2 },
+            { q: "1951年に日本が主権を回復した際、同時に結ばれた軍事に関する条約は？", a: ["サンフランシスコ平和条約", "日米安全保障条約", "日中共同声明", "日韓基本条約"], correct: 1 }
+        ];
+
+        let currentStep = 0;
+
+        function initGame() {
+            updatePlayerPosition();
+            showQuestion();
+        }
+
+        function showQuestion() {
+            if (currentStep >= questions.length) {
+                showGoal();
+                return;
+            }
+
+            const qData = questions[currentStep];
+            document.getElementById("progress").innerText = `第 ${currentStep + 1} 問`;
+            document.getElementById("question-text").innerText = qData.q;
+            
+            const optionsContainer = document.getElementById("options-container");
+            optionsContainer.innerHTML = "";
+            
+            qData.a.forEach((opt, index) => {
+                const btn = document.createElement("button");
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(index);
+                optionsContainer.appendChild(btn);
+            });
+            document.getElementById("feedback").innerText = "";
+        }
+
+        function checkAnswer(index) {
+            const feedback = document.getElementById("feedback");
+            if (index === questions[currentStep].correct) {
+                feedback.style.color = "green";
+                feedback.innerText = "正解！ 1マス進む。";
+                currentStep++;
+                setTimeout(() => {
+                    updatePlayerPosition();
+                    showQuestion();
+                }, 800);
+            } else {
+                feedback.style.color = "red";
+                feedback.innerText = "残念！ もう一度考えてみよう。";
+            }
+        }
+
+        function updatePlayerPosition() {
+            const player = document.getElementById("player");
+            const squares = document.querySelectorAll('.square');
+            const targetSquare = squares[currentStep];
+            
+            // マスの中心にコマを移動
+            const rect = targetSquare.getBoundingClientRect();
+            const boardRect = document.getElementById("board").getBoundingClientRect();
+            
+            player.style.left = (rect.left - boardRect.left + rect.width / 2) + "px";
+        }
+
+        function showGoal() {
+            document.getElementById("result-screen").style.display = "flex";
+        }
+
+        window.onload = initGame;
+        window.onresize = updatePlayerPosition;
+    </script>
+</body>
+</html>
